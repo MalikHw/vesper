@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Keybinding cheat sheet (Super = Windows key)
+printf '%s\n' \
+ "Super + Enter        Terminal (foot)" \
+ "Super + D            App launcher" \
+ "Super + E            Files" \
+ "Super + B            Browser" \
+ "Super + N            Network (nmtui)" \
+ "Super + C            Clipboard history" \
+ "Super + I            Vesper installer" \
+ "Super + W            Welcome menu" \
+ "Super + /            This cheat sheet" \
+ "Super + Q            Close window" \
+ "Super + F            Fullscreen" \
+ "Super + V            Toggle floating" \
+ "Super + T            Toggle split direction" \
+ "Super + arrows/hjkl  Move focus" \
+ "Super+Shift + arrows Move window" \
+ "Super+Ctrl + arrows  Resize window" \
+ "Super + 1..9         Workspace" \
+ "Super+Shift + 1..9   Send window to workspace" \
+ "Super + mouse L/R    Drag / resize window" \
+ "Print                Screenshot (full)" \
+ "Super+Shift + S      Screenshot (area)" \
+ "Super + Esc          Power menu" \
+ "Super+Shift + E      Exit Hyprland" \
+ | wofi --dmenu --prompt "Keybindings" --width 560 --height 560 --cache-file /dev/null >/dev/null

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Creates the passwordless "live" user (home populated from /etc/skel).
+set -euo pipefail
+user=live
+if ! id "$user" &>/dev/null; then
+    groups=()
+    for g in wheel audio video input storage optical network lp; do
+        getent group "$g" >/dev/null && groups+=("$g")
+    done
+    useradd -m -s /usr/bin/zsh -c "Vesper Live" -G "$(IFS=,; echo "${groups[*]}")" "$user"
+fi
+passwd -d "$user" >/dev/null

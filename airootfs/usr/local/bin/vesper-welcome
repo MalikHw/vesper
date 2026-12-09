@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Welcome menu shown on the live ISO (or any time with --force).
+if [[ "${1:-}" != "--force" ]]; then
+    [[ -d /run/archiso ]] || exit 0
+    sleep 2
+fi
+choice=$(printf '%s\n' \
+    "💿  Install Vesper to disk" \
+    "📶  Connect to Wi-Fi / network" \
+    "🌐  Web browser" \
+    "🖥️  Terminal" \
+    "🗂️  Files" \
+    "🧰  Partition editor (GParted)" \
+    "⌨️  Keybindings" \
+    "⏻  Power" \
+    "✖  Close" \
+  | wofi --dmenu --prompt "Welcome to Vesper ✦" --width 460 --height 420 --cache-file /dev/null) || exit 0
+case "$choice" in
+    *Install*)   exec foot -T "Vesper Installer" -e sudo vesper-installer ;;
+    *Wi-Fi*)     exec foot -e nmtui ;;
+    *browser*)   exec firefox ;;
+    *Terminal*)  exec foot ;;
+    *Files*)     exec thunar ;;
+    *GParted*)   exec sudo -E gparted ;;
+    *Keybind*)   exec vesper-keys ;;
+    *Power*)     exec vesper-powermenu ;;
+esac
