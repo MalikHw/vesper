@@ -1,8 +1,0 @@
-NAME="Vesper Linux"
-PRETTY_NAME="Vesper Linux (live)"
-ID=arch
-ID_LIKE=arch
-BUILD_ID=rolling
-ANSI_COLOR="38;2;183;156;255"
-HOME_URL="https://example.org/vesper"
-LOGO=archlinux-logo
