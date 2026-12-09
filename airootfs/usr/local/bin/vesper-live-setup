@@ -10,3 +10,14 @@ if ! id "$user" &>/dev/null; then
     useradd -m -s /usr/bin/zsh -c "Vesper Live" -G "$(IFS=,; echo "${groups[*]}")" "$user"
 fi
 passwd -d "$user" >/dev/null
+
+# Brand os-release at boot (the file is owned by the 'filesystem' package, so it
+# can't ship in airootfs without a pacman file conflict).
+if [[ -r /usr/lib/os-release ]]; then
+    sed -e 's/^NAME=.*/NAME="Vesper Linux"/' \
+        -e 's/^PRETTY_NAME=.*/PRETTY_NAME="Vesper Linux (live)"/' \
+        -e 's/^ANSI_COLOR=.*/ANSI_COLOR="38;2;183;156;255"/' \
+        /usr/lib/os-release > /run/vesper-os-release
+    rm -f /etc/os-release
+    install -m644 /run/vesper-os-release /etc/os-release
+fi

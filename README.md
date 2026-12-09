@@ -17,7 +17,7 @@ or enable 3D acceleration in VirtualBox/VMware.
 
 | Area | Change |
 |------|--------|
-| Branding | `vesper` name/label, boot menus (syslinux, GRUB, systemd-boot), generated splash + wallpaper, `/etc/issue`, motd, os-release |
+| Branding | `vesper` name/label, boot menus (syslinux, GRUB, systemd-boot), generated splash + wallpaper, `/etc/issue`, motd, os-release (patched at boot) |
 | Session | Auto-login as passwordless `live` user on tty1 → Hyprland (user created at boot by `vesper-live-setup.service`) |
 | Desktop | Hyprland, Waybar, wofi, foot, mako, swaybg, grim/slurp, cliphist, PipeWire, Firefox, Thunar, GParted |
 | Network | systemd-networkd + iwd → **NetworkManager** (nm-applet, `nmtui`), Bluetooth (bluez + blueman) |
@@ -42,3 +42,8 @@ It erases one whole disk after a confirmation page. The stock `archinstall` is s
 - No proprietary NVIDIA driver (mesa/nouveau only). Add `nvidia-open` + `nvidia-utils` if wanted.
 - Hyprland config syntax changes between releases; if an error bar shows, run `hyprctl configerrors`.
 - The live session is intentionally open: passwordless `live` user with NOPASSWD sudo/polkit. The installed system is not.
+
+## Rule of thumb when editing
+archiso copies `airootfs/` **before** installing packages. Never put a file in `airootfs/` that a package also ships
+(e.g. `/etc/skel/.zshrc`, `/etc/os-release`) — pacman aborts with "exists in filesystem". Files in a package's
+`backup=()` list (`/etc/motd`, `/etc/issue`, `/etc/passwd`…) are fine. Use `~/.zshrc.local`, hooks, or the boot-time script instead.
