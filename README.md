@@ -1,8 +1,8 @@
 # ✦ Vesper Linux — archiso profile
 
-# A FULLY VIBECODED ARCH BASED LINUX DISTRO. MADE FOR THE PURPOSE OF TESTING CLAUDE'S IMAGINATION (yes. the prompt was "make an archiso releng profile. do whatever. be free")
+# A FULLY VIBECODED ARCH BASED LINUX DISTRO. MADE FOR THE PURPOSE OF TESTING CLAUDE'S IMAGINATION (yes. the prompt was "make an archiso releng profile. do whatever. be free"), also i am NOT maintaining it, I did it just to see what can claude fucking do.
 An Arch Linux live ISO / installer built on archiso's `releng` profile.
-**Hyprland** desktop, a purple dusk theme, NetworkManager, and a custom dialog-based installer.
+**Sway** desktop, a purple dusk theme, NetworkManager, and a custom dialog-based installer.
 
 ## Build (on Arch Linux)
 
