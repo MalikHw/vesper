@@ -19,4 +19,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_number }}" out/*.iso --title "Vesper build ${{ github.run_number }}" --notes "Automated build" --prerelease
+          pacman -Syu --noconfirm github-cli
+          gh release create "build-${{ github.run_number }}" "${{ steps.iso.outputs.path }}" \
+            --repo "${{ github.repository }}" \
+            --title "Vesper build ${{ github.run_number }}" \
+            --notes "Automated build" --prerelease
