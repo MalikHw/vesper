@@ -1,0 +1,5 @@
+[38;2;183;156;255m  Welcome to Vesper Linux[0m
+
+  Desktop starts automatically on tty1.  Super+I launches the installer.
+  Wi-Fi: nmtui   |   Terminal-only install: sudo vesper-installer
+

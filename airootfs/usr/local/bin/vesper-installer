@@ -1,0 +1,395 @@
+#!/usr/bin/env bash
+# ──────────────────────────────────────────────────────────────────────────────
+#  Vesper Linux installer  —  dialog-based installer for the Vesper live ISO
+#  Wipes ONE whole disk, installs Arch Linux (+ optional sway desktop).
+#  UEFI  → GPT + 1 GiB ESP + root,  systemd-boot
+#  BIOS  → GPT + BIOS-boot + root,  GRUB
+# ──────────────────────────────────────────────────────────────────────────────
+set -uo pipefail
+
+TITLE="Vesper Linux Installer"
+TARGET=/mnt
+DESKTOP_LIST=/usr/share/vesper/desktop-packages.txt
+LOG=/tmp/vesper-install.log
+
+[[ ${1:-} == --help ]] && { echo "Usage: sudo vesper-installer   (interactive; erases one whole disk)"; exit 0; }
+[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+command -v dialog >/dev/null || { echo "'dialog' is missing."; exit 1; }
+
+# ── theme ─────────────────────────────────────────────────────────────────────
+export DIALOGRC=/tmp/vesper-dialogrc
+cat > "$DIALOGRC" <<'RC'
+use_shadow = OFF
+use_colors = ON
+screen_color = (WHITE,BLACK,OFF)
+dialog_color = (WHITE,BLACK,OFF)
+title_color = (MAGENTA,BLACK,ON)
+border_color = (MAGENTA,BLACK,ON)
+border2_color = (MAGENTA,BLACK,ON)
+button_active_color = (BLACK,MAGENTA,ON)
+button_inactive_color = (WHITE,BLACK,OFF)
+button_key_active_color = (BLACK,MAGENTA,ON)
+button_key_inactive_color = (MAGENTA,BLACK,ON)
+button_label_active_color = (BLACK,MAGENTA,ON)
+button_label_inactive_color = (WHITE,BLACK,OFF)
+inputbox_color = (WHITE,BLACK,OFF)
+inputbox_border_color = (MAGENTA,BLACK,OFF)
+menubox_color = (WHITE,BLACK,OFF)
+menubox_border_color = (MAGENTA,BLACK,OFF)
+item_color = (WHITE,BLACK,OFF)
+item_selected_color = (BLACK,MAGENTA,ON)
+tag_color = (MAGENTA,BLACK,ON)
+tag_selected_color = (BLACK,MAGENTA,ON)
+tag_key_color = (MAGENTA,BLACK,ON)
+tag_key_selected_color = (BLACK,MAGENTA,ON)
+check_color = (WHITE,BLACK,OFF)
+check_selected_color = (BLACK,MAGENTA,ON)
+RC
+
+D()   { dialog --colors --backtitle "$TITLE" --stdout "$@"; }
+msg() { D --title "$1" --msgbox "$2" 0 0; }
+quit_installer() { clear; echo "Installation cancelled. Nothing was changed."; exit 0; }
+
+# ── state ─────────────────────────────────────────────────────────────────────
+DISK=""; FS="ext4"; EDITION="full"; HOSTNAME_="vesper"; USERNAME_=""; USERPASS=""
+TZ_="UTC"; LOCALE_="en_US.UTF-8"; KEYMAP_="us"
+UEFI=0; [[ -d /sys/firmware/efi/efivars ]] && UEFI=1
+
+# ── wizard pages ──────────────────────────────────────────────────────────────
+page_welcome() {
+    local mode="BIOS (legacy)"; (( UEFI )) && mode="UEFI"
+    D --title "Welcome to Vesper ✦" --yes-label "Start" --no-label "Quit" --yesno \
+"\Z5        .
+       /:\\
+      / : \\
+ .---'  :  '---.
+ <......*......>
+ '---.  :  .---'
+      \\ : /
+       \\:/
+        '\Zn
+
+This wizard installs Vesper Linux (Arch-based) onto one disk.
+
+  Boot mode : $mode
+  RAM       : $(awk '/MemTotal/ {printf "%.1f GiB", $2/1048576}' /proc/meminfo)
+  CPU       : $(awk -F: '/model name/ {print $2; exit}' /proc/cpuinfo | sed 's/^ *//')
+
+An internet connection is required (packages are downloaded)." 0 0
+}
+
+have_net() { curl -fsS --max-time 6 -o /dev/null https://archlinux.org 2>/dev/null || ping -c1 -W3 archlinux.org &>/dev/null; }
+
+page_network() {
+    until have_net; do
+        D --title "No internet" --yes-label "Open nmtui" --no-label "Quit" --yesno \
+"Could not reach archlinux.org.
+
+Open the network manager to connect to Wi-Fi or Ethernet?" 0 0 || quit_installer
+        nmtui || true
+        sleep 2
+    done
+}
+
+page_disk() {
+    local live_src live_disk="" items=() line
+    live_src=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null | head -n1 || true)
+    [[ -n $live_src ]] && live_disk="/dev/$(lsblk -no PKNAME "$live_src" 2>/dev/null | head -n1)"
+    while read -r line; do
+        local NAME="" SIZE="" TYPE="" MODEL="" RO=""
+        eval "$line"
+        [[ $TYPE == disk && $RO == 0 ]] || continue
+        [[ $NAME =~ /dev/(zram|loop|sr|ram|fd) ]] && continue
+        [[ -n $live_disk && $NAME == "$live_disk" ]] && continue
+        items+=("$NAME" "$SIZE  ${MODEL:-unknown model}")
+    done < <(lsblk -dpnP -o NAME,SIZE,TYPE,MODEL,RO)
+    (( ${#items[@]} )) || { msg "No disks" "No suitable target disk was found."; quit_installer; }
+    DISK=$(D --title "Target disk" --cancel-label "Quit" --menu \
+"Choose the disk to install on.
+\Z1ALL DATA ON IT WILL BE ERASED.\Zn" 0 0 0 "${items[@]}") || quit_installer
+    local bytes; bytes=$(lsblk -bdno SIZE "$DISK")
+    if (( bytes < 8*1024**3 )); then msg "Disk too small" "Need at least 8 GiB."; page_disk; fi
+}
+
+page_fs() {
+    FS=$(D --title "Filesystem" --cancel-label "Quit" --menu "Root filesystem:" 0 0 0 \
+        ext4  "Simple, rock solid" \
+        btrfs "Subvolumes (@, @home) + zstd compression") || quit_installer
+}
+
+page_edition() {
+    EDITION=$(D --title "Edition" --cancel-label "Quit" --menu "What should be installed?" 0 0 0 \
+        full    "Vesper Desktop - sway, Waybar, Firefox, Thunar ... (the live experience)" \
+        minimal "Minimal - base system + NetworkManager, console only") || quit_installer
+    if [[ $EDITION == full ]] && (( $(lsblk -bdno SIZE "$DISK") < 16*1024**3 )); then
+        msg "Small disk" "The full edition prefers 16 GiB or more. Continuing anyway."
+    fi
+}
+
+page_identity() {
+    local v
+    while true; do
+        v=$(D --title "Hostname" --inputbox "Computer name (lowercase letters, digits, dashes):" 9 60 "$HOSTNAME_") || quit_installer
+        [[ $v =~ ^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$ ]] && { HOSTNAME_=$v; break; }
+        msg "Invalid hostname" "Use lowercase letters, digits and dashes only."
+    done
+    while true; do
+        v=$(D --title "User" --inputbox "Username for your account:" 9 60 "$USERNAME_") || quit_installer
+        if [[ $v =~ ^[a-z_][a-z0-9_-]{0,31}$ && $v != root ]]; then USERNAME_=$v; break; fi
+        msg "Invalid username" "Start with a lowercase letter; use a-z, 0-9, _ and -. 'root' is not allowed."
+    done
+    local p1 p2
+    while true; do
+        p1=$(D --insecure --title "Password" --passwordbox "Password for $USERNAME_ (also used for sudo):" 9 60) || quit_installer
+        p2=$(D --insecure --title "Password" --passwordbox "Repeat password:" 9 60) || quit_installer
+        [[ -n $p1 && $p1 == "$p2" ]] && { USERPASS=$p1; break; }
+        msg "Password" "Empty or not matching. Try again."
+    done
+}
+
+page_locale() {
+    local guess v
+    guess=$(curl -fsS --max-time 4 https://ipapi.co/timezone 2>/dev/null || true)
+    [[ -f /usr/share/zoneinfo/$guess ]] && TZ_=$guess
+    while true; do
+        v=$(D --title "Timezone" --inputbox "Timezone (Region/City, e.g. Europe/Berlin):" 9 60 "$TZ_") || quit_installer
+        [[ -f /usr/share/zoneinfo/$v && -n $v && $v != */ ]] && { TZ_=$v; break; }
+        msg "Unknown timezone" "'$v' was not found in /usr/share/zoneinfo."
+    done
+    while true; do
+        v=$(D --title "Locale" --inputbox "System language / locale (UTF-8):" 9 60 "$LOCALE_") || quit_installer
+        grep -q "^#\?$v UTF-8" /etc/locale.gen && { LOCALE_=$v; break; }
+        msg "Unknown locale" "'$v' is not listed in /etc/locale.gen (try en_US.UTF-8, de_DE.UTF-8, ...)."
+    done
+    while true; do
+        v=$(D --title "Keyboard" --inputbox "Console keymap (e.g. us, de-latin1, fr, uk):" 9 60 "$KEYMAP_") || quit_installer
+        if find /usr/share/kbd/keymaps -name "$v.map*" 2>/dev/null | grep -q .; then KEYMAP_=$v; break; fi
+        msg "Unknown keymap" "'$v' was not found. List them with: localectl list-keymaps"
+    done
+}
+
+page_confirm() {
+    local boot="systemd-boot (UEFI)"; (( UEFI )) || boot="GRUB (BIOS)"
+    D --title "Ready to install" --defaultno --yes-label "ERASE & INSTALL" --no-label "Cancel" --yesno \
+"  Disk      : $DISK   \Z1(will be wiped)\Zn
+  Filesystem: $FS (+ zram swap)
+  Bootloader: $boot
+  Edition   : $EDITION
+  Hostname  : $HOSTNAME_
+  User      : $USERNAME_ (sudo)
+  Timezone  : $TZ_
+  Locale    : $LOCALE_
+  Keymap    : $KEYMAP_
+
+Root account will be locked; use sudo." 0 0 || quit_installer
+}
+
+# ── installation ──────────────────────────────────────────────────────────────
+step() { printf '\n\033[1;35m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
+die()  { printf '\n\033[1;31mERROR:\033[0m %s\n' "$*"; exit 1; }
+part() { if [[ $DISK == *[0-9] ]]; then echo "${DISK}p$1"; else echo "${DISK}$1"; fi; }
+
+do_install() {
+    set -euo pipefail
+    local root_part esp_part="" ucode=() pkgs fsopts=""
+
+    step "Waiting for pacman keyring"
+    for _ in $(seq 1 60); do systemctl --quiet is-active pacman-init.service && break; sleep 1; done
+
+    step "Cleaning up any previous mounts"
+    umount -R "$TARGET" 2>/dev/null || true
+    swapoff -a 2>/dev/null || true
+
+    step "Releasing anything mounted from $DISK"
+    for p in $(lsblk -lnpo NAME "$DISK" | tac); do
+        swapoff "$p" 2>/dev/null || true
+        umount "$p" 2>/dev/null || true
+    done
+
+    step "Partitioning $DISK"
+    wipefs -af "$DISK"
+    sgdisk --zap-all "$DISK" >/dev/null 2>&1 || true
+    if (( UEFI )); then
+        sfdisk "$DISK" <<EOF
+label: gpt
+size=1GiB, type=U, name="EFI"
+type=L, name="Vesper"
+EOF
+        esp_part=$(part 1); root_part=$(part 2)
+    else
+        sfdisk "$DISK" <<EOF
+label: gpt
+size=1MiB, type=21686148-6449-6E6F-744E-656564454649, name="BIOSBOOT"
+type=L, name="Vesper"
+EOF
+        root_part=$(part 2)
+    fi
+    partprobe "$DISK" || true; udevadm settle; sleep 2
+
+    step "Creating filesystems ($FS)"
+    if [[ $FS == btrfs ]]; then
+        mkfs.btrfs -f -L Vesper "$root_part"
+        mount "$root_part" "$TARGET"
+        btrfs subvolume create "$TARGET/@"
+        btrfs subvolume create "$TARGET/@home"
+        umount "$TARGET"
+        mount -o compress=zstd,subvol=@ "$root_part" "$TARGET"
+        mkdir -p "$TARGET/home"
+        mount -o compress=zstd,subvol=@home "$root_part" "$TARGET/home"
+        fsopts="rootflags=subvol=@"
+    else
+        mkfs.ext4 -F -L Vesper "$root_part"
+        mount "$root_part" "$TARGET"
+    fi
+    if (( UEFI )); then
+        mkfs.fat -F32 -n EFI "$esp_part"
+        mkdir -p "$TARGET/boot"
+        mount "$esp_part" "$TARGET/boot"
+    fi
+
+    step "Selecting packages"
+    pkgs=(base linux linux-firmware sudo networkmanager zsh grml-zsh-config nano vim git man-db man-pages zram-generator dosfstools)
+    grep -q GenuineIntel /proc/cpuinfo && pkgs+=(intel-ucode) && ucode+=(intel-ucode)
+    grep -q AuthenticAMD /proc/cpuinfo && pkgs+=(amd-ucode)   && ucode+=(amd-ucode)
+    [[ $FS == btrfs ]] && pkgs+=(btrfs-progs)
+    (( UEFI )) || pkgs+=(grub)
+    if [[ $EDITION == full ]]; then
+        mapfile -t extra < <(grep -v '^\s*#' "$DESKTOP_LIST" | grep -v '^\s*$')
+        pkgs+=("${extra[@]}")
+    fi
+    printf 'Installing %d packages\n' "${#pkgs[@]}"
+
+    step "pacstrap (this takes a while)"
+    pacstrap -K "$TARGET" "${pkgs[@]}"
+    genfstab -U "$TARGET" >> "$TARGET/etc/fstab"
+
+    step "Copying Vesper files"
+    if [[ $EDITION == full ]]; then
+        mkdir -p "$TARGET/etc/skel" "$TARGET/usr/local/bin" "$TARGET/usr/share/backgrounds"
+        cp -a /etc/skel/. "$TARGET/etc/skel/"
+        for f in vesper-session vesper-welcome vesper-keys vesper-powermenu vesper-screenshot; do
+            install -m755 "/usr/local/bin/$f" "$TARGET/usr/local/bin/$f"
+        done
+        cp -a /usr/share/backgrounds/vesper "$TARGET/usr/share/backgrounds/"
+        mkdir -p "$TARGET/usr/share/pixmaps" "$TARGET/usr/share/icons/hicolor/scalable/apps" "$TARGET/usr/share/vesper"
+        cp -a /usr/share/pixmaps/vesper.png "$TARGET/usr/share/pixmaps/"
+        cp -a /usr/share/icons/hicolor/scalable/apps/vesper.svg "$TARGET/usr/share/icons/hicolor/scalable/apps/"
+        cp -a /usr/share/vesper/logo "$TARGET/usr/share/vesper/"
+    fi
+    printf '\\e[38;2;183;156;255mVesper Linux\\e[0m \\r (\\l)\n\n' > "$TARGET/etc/issue"
+
+    step "Writing configuration"
+    local root_uuid; root_uuid=$(blkid -s UUID -o value "$root_part")
+    {
+        printf 'TZ_=%q\nLOCALE_=%q\nKEYMAP_=%q\nHOSTNAME_=%q\nUSERNAME_=%q\n' "$TZ_" "$LOCALE_" "$KEYMAP_" "$HOSTNAME_" "$USERNAME_"
+        printf 'EDITION=%q\nUEFI=%q\nDISK=%q\nROOT_UUID=%q\nFSOPTS=%q\nUCODE=%q\n' "$EDITION" "$UEFI" "$DISK" "$root_uuid" "$fsopts" "${ucode[*]:-}"
+    } > "$TARGET/root/.vesper-env"
+
+    cat > "$TARGET/root/.vesper-chroot.sh" <<'CHROOT'
+#!/usr/bin/env bash
+set -euo pipefail
+source /root/.vesper-env
+
+ln -sf "/usr/share/zoneinfo/$TZ_" /etc/localtime
+hwclock --systohc || true
+sed -i "s/^#\($LOCALE_ UTF-8\)/\1/" /etc/locale.gen
+locale-gen
+echo "LANG=$LOCALE_" > /etc/locale.conf
+echo "KEYMAP=$KEYMAP_" > /etc/vconsole.conf
+echo "$HOSTNAME_" > /etc/hostname
+cat > /etc/hosts <<HOSTS
+127.0.0.1  localhost
+::1        localhost
+127.0.1.1  $HOSTNAME_.localdomain  $HOSTNAME_
+HOSTS
+
+# zram swap
+cat > /etc/systemd/zram-generator.conf <<ZRAM
+[zram0]
+zram-size = min(ram / 2, 4096)
+compression-algorithm = zstd
+ZRAM
+
+# users
+useradd -m -G wheel -s /usr/bin/zsh "$USERNAME_"
+passwd -l root
+echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
+chmod 440 /etc/sudoers.d/10-wheel
+
+# services
+systemctl enable NetworkManager.service systemd-timesyncd.service fstrim.timer
+if [[ $EDITION == full ]]; then
+    systemctl enable bluetooth.service
+    systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service || true
+    runuser -u "$USERNAME_" -- xdg-user-dirs-update || true
+fi
+
+# bootloader
+if [[ $UEFI == 1 ]]; then
+    bootctl install || bootctl install --no-variables
+    systemctl enable systemd-boot-update.service || true
+    cat > /boot/loader/loader.conf <<LOADER
+default vesper.conf
+timeout 3
+console-mode max
+editor no
+LOADER
+    initrds=""
+    for u in $UCODE; do initrds+="initrd  /$u.img"$'\n'; done
+    cat > /boot/loader/entries/vesper.conf <<ENTRY
+title   Vesper Linux
+linux   /vmlinuz-linux
+${initrds}initrd  /initramfs-linux.img
+options root=UUID=$ROOT_UUID rw $FSOPTS
+ENTRY
+    cat > /boot/loader/entries/vesper-fallback.conf <<ENTRY
+title   Vesper Linux (fallback initramfs)
+linux   /vmlinuz-linux
+${initrds}initrd  /initramfs-linux-fallback.img
+options root=UUID=$ROOT_UUID rw $FSOPTS
+ENTRY
+else
+    sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Vesper Linux"/' /etc/default/grub
+    grub-install --target=i386-pc "$DISK"
+    grub-mkconfig -o /boot/grub/grub.cfg
+fi
+CHROOT
+    chmod +x "$TARGET/root/.vesper-chroot.sh"
+
+    step "Configuring the new system (chroot)"
+    arch-chroot "$TARGET" /root/.vesper-chroot.sh
+    printf '%s:%s\n' "$USERNAME_" "$USERPASS" | arch-chroot "$TARGET" chpasswd
+    rm -f "$TARGET/root/.vesper-env" "$TARGET/root/.vesper-chroot.sh"
+
+    step "Unmounting"
+    sync
+    umount -R "$TARGET"
+    printf '\n\033[1;32m✔ Vesper Linux installed.\033[0m\n'
+}
+
+# ── main ──────────────────────────────────────────────────────────────────────
+page_welcome || quit_installer
+page_network
+page_disk
+page_fs
+page_edition
+page_identity
+page_locale
+page_confirm
+
+clear
+do_install 2>&1 | tee "$LOG"
+rc=${PIPESTATUS[0]}
+USERPASS=""
+
+if (( rc == 0 )); then
+    if D --title "All done ✦" --yes-label "Reboot now" --no-label "Stay in live" --yesno \
+"Vesper Linux is installed.
+
+Remove the installation medium, then reboot into your new system.
+
+Log: $LOG" 0 0; then systemctl reboot; fi
+else
+    msg "Installation failed" "Something went wrong (exit code $rc).\n\nFull log: $LOG\n\nYour disk may be partially written. You can fix the problem and run the installer again."
+    exit "$rc"
+fi

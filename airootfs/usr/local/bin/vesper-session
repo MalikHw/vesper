@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Starts sway with a sane Wayland environment.
+# Old / problematic GPU?  Any of these works:
+#   • boot entry "safe graphics"      (sets vesper.pixman vesper.swcursor)
+#   • ~/.config/vesper/session.env    (export WLR_RENDERER=pixman ...)
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=sway
+export XDG_SESSION_DESKTOP=sway
+export MOZ_ENABLE_WAYLAND=1
+export QT_QPA_PLATFORM="wayland;xcb"
+export _JAVA_AWT_WM_NONREPARENTING=1
+export XCURSOR_SIZE=24
+
+cmdline=$(</proc/cmdline)
+[[ $cmdline == *vesper.pixman*   ]] && export WLR_RENDERER=pixman
+[[ $cmdline == *vesper.swcursor* ]] && export WLR_NO_HARDWARE_CURSORS=1
+
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/vesper/session.env"
+[[ -r $cfg ]] && source "$cfg"
+
+exec sway "$@"

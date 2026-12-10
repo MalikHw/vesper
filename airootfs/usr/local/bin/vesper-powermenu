@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+choice=$(printf '%s\n' "↩  Log out" "🔄  Reboot" "⏻  Shut down" \
+  | wofi --dmenu --prompt "Power" --width 300 --height 200 --cache-file /dev/null) || exit 0
+case "$choice" in
+    *Log*)      swaymsg exit ;;
+    *Reboot*)   systemctl reboot ;;
+    *Shut*)     systemctl poweroff ;;
+esac
