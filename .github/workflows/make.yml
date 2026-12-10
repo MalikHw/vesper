@@ -4,6 +4,9 @@ on:
 
 name: Build ISO
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
