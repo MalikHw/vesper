@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Nebula Welcome — tiny PyQt6 launcher shown on the live session."""
+import os, sys, subprocess, shutil
+from pathlib import Path
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QPixmap, QFont
+from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+                             QPushButton, QCheckBox, QGridLayout, QFrame)
+
+FLAG = Path.home() / ".config" / "nebula-no-welcome"
+LOGO = "/usr/share/nebula/nebula-logo.png"
+
+QSS = """
+QWidget { background: #0e0c1f; color: #e7e3ff; font-family: 'Inter'; font-size: 11pt; }
+QLabel#title { font-size: 26pt; font-weight: 700; color: #9b7bff; letter-spacing: 4px; }
+QLabel#sub { color: #8e88b8; }
+QLabel#chip { background: #1f1b40; border-radius: 10px; padding: 6px 12px; color: #6edcf0; }
+QPushButton { background: #1f1b40; border: 1px solid #2c2760; border-radius: 12px; padding: 14px 18px; text-align: left; }
+QPushButton:hover { background: #2a2459; border-color: #9b7bff; }
+QPushButton#primary { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #7b4dd6, stop:1 #ff6eb4);
+                      border: none; font-weight: 700; color: white; }
+QPushButton#primary:hover { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #9b7bff, stop:1 #ff93c8); }
+QCheckBox { color: #8e88b8; }
+"""
+
+def sh(cmd):
+    try:
+        return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=3).stdout.strip()
+    except Exception:
+        return ""
+
+def launch(*cmd):
+    if shutil.which(cmd[0]):
+        subprocess.Popen(cmd, start_new_session=True)
+
+class Welcome(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Welcome to Nebula")
+        self.setStyleSheet(QSS)
+        self.resize(780, 520)
+        root = QVBoxLayout(self); root.setContentsMargins(36, 30, 36, 24); root.setSpacing(18)
+
+        head = QHBoxLayout()
+        logo = QLabel(); pm = QPixmap(LOGO)
+        if not pm.isNull():
+            logo.setPixmap(pm.scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        head.addWidget(logo)
+        col = QVBoxLayout()
+        t = QLabel("NEBULA"); t.setObjectName("title")
+        s = QLabel("Arch-based · KDE Plasma · rolling"); s.setObjectName("sub")
+        col.addWidget(t); col.addWidget(s); head.addLayout(col); head.addStretch()
+        root.addLayout(head)
+
+        efi = "UEFI" if os.path.isdir("/sys/firmware/efi") else "BIOS"
+        mem = sh("awk '/MemTotal/{printf \"%.1f GiB\", $2/1048576}' /proc/meminfo")
+        cpu = sh("lscpu | awk -F: '/Model name/{gsub(/^ +/,\"\",$2); print $2; exit}'")
+        net = "online" if os.system("ping -c1 -W1 archlinux.org >/dev/null 2>&1") == 0 else "offline"
+        chips = QHBoxLayout()
+        for txt in (f"✦ {efi}", f"✦ {mem} RAM", f"✦ network: {net}", f"✦ {cpu[:34]}"):
+            c = QLabel(txt); c.setObjectName("chip"); chips.addWidget(c)
+        chips.addStretch(); root.addLayout(chips)
+
+        inst = QPushButton("✦  Install Nebula to this computer"); inst.setObjectName("primary")
+        inst.clicked.connect(lambda: launch("nebula-install"))
+        root.addWidget(inst)
+
+        grid = QGridLayout(); grid.setSpacing(12)
+        items = [
+            ("📶  Connect to Wi-Fi", ("systemsettings", "kcm_networkmanagement")),
+            ("🌐  Browse the web", ("firefox",)),
+            ("🖥  Partition disks (GParted)", ("gparted",)),
+            ("⌨  Open a terminal", ("konsole",)),
+            ("🎨  Appearance settings", ("systemsettings", "kcm_lookandfeel")),
+            ("📖  Arch Wiki", ("firefox", "https://wiki.archlinux.org")),
+        ]
+        for i, (label, cmd) in enumerate(items):
+            b = QPushButton(label); b.clicked.connect(lambda _, c=cmd: launch(*c))
+            grid.addWidget(b, i // 2, i % 2)
+        root.addLayout(grid)
+        root.addStretch()
+
+        foot = QHBoxLayout()
+        self.chk = QCheckBox("Show this window at startup"); self.chk.setChecked(not FLAG.exists())
+        self.chk.toggled.connect(self.toggle)
+        foot.addWidget(self.chk); foot.addStretch()
+        q = QLabel("live user: nebula  ·  no password"); q.setObjectName("sub"); foot.addWidget(q)
+        root.addLayout(foot)
+
+    def toggle(self, on):
+        FLAG.parent.mkdir(parents=True, exist_ok=True)
+        FLAG.unlink(missing_ok=True) if on else FLAG.touch()
+
+if __name__ == "__main__":
+    if "--autostart" in sys.argv and FLAG.exists():
+        sys.exit(0)
+    app = QApplication(sys.argv)
+    w = Welcome(); w.show()
+    sys.exit(app.exec())

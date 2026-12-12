@@ -1,0 +1,23 @@
+{
+  "archinstall-language": "English",
+  "bootloader": "Systemd-boot",
+  "kernels": ["linux"],
+  "hostname": "nebula",
+  "ntp": true,
+  "swap": true,
+  "audio_config": { "audio": "pipewire" },
+  "network_config": { "type": "nm" },
+  "profile_config": {
+    "gfx_driver": "All open-source (default)",
+    "greeter": "sddm",
+    "profile": { "main": "Desktop", "details": ["KDE Plasma"] }
+  },
+  "packages": [
+    "firefox", "kate", "ark", "okular", "gwenview", "spectacle", "kcalc",
+    "papirus-icon-theme", "inter-font", "ttf-jetbrains-mono-nerd", "noto-fonts-emoji", "noto-fonts-cjk",
+    "zsh", "zsh-autosuggestions", "zsh-syntax-highlighting", "starship", "fastfetch",
+    "eza", "bat", "fd", "ripgrep", "fzf", "zoxide", "btop", "neovim", "git", "zram-generator",
+    "bluez", "bluez-utils", "cups", "print-manager", "snapper", "reflector"
+  ],
+  "services": ["bluetooth", "cups.socket", "reflector.timer", "fstrim.timer"]
+}

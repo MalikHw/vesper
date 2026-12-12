@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Nebula Welcome
+Exec=nebula-welcome --autostart
+Icon=nebula-logo
+X-KDE-autostart-after=panel

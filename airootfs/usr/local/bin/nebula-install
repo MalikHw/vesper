@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Nebula installer: archinstall with Nebula presets, then applies Nebula branding to the new system.
+# NOTE: archinstall's JSON schema changes between releases; if a field is rejected,
+#       run `archinstall` by hand and tweak /usr/share/nebula/archinstall-config.json.
+set -u
+CFG=/usr/share/nebula/archinstall-config.json
+c() { printf '\e[38;2;155;123;255m✦\e[0m %s\n' "$*"; }
+
+if [[ $EUID -ne 0 ]]; then exec sudo "$0" "$@"; fi
+if [[ -z "${NEBULA_IN_TERM:-}" && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+  exec env NEBULA_IN_TERM=1 konsole --hide-menubar -e "$0" "$@"
+fi
+c "Nebula installer"
+[[ -d /sys/firmware/efi ]] && c "Firmware: UEFI" || c "Firmware: legacy BIOS (systemd-boot needs UEFI; pick GRUB inside archinstall)"
+if ! ping -c1 -W3 archlinux.org >/dev/null 2>&1; then
+  c "No internet detected. Opening network setup (nmtui)…"; nmtui; fi
+
+archinstall --config "$CFG" "$@"
+rc=$?
+if [[ $rc -eq 0 && -d /mnt/archinstall/etc ]]; then
+  T=/mnt/archinstall
+  c "Applying Nebula branding to the installed system…"
+  for p in usr/share/wallpapers/Nebula usr/share/plasma/look-and-feel/org.nebula.desktop \
+           usr/share/color-schemes/NebulaDark.colors usr/share/nebula usr/share/pixmaps/nebula-logo.png \
+           usr/share/icons/hicolor usr/share/sddm/themes/breeze/theme.conf.user \
+           usr/share/applications/nebula-welcome.desktop usr/local/bin/nebula-hello usr/local/bin/nebula-welcome \
+           etc/xdg etc/os-release etc/lsb-release etc/issue etc/motd etc/sysctl.d/99-nebula.conf \
+           etc/systemd/zram-generator.conf etc/NetworkManager/conf.d/10-nebula.conf etc/skel; do
+    mkdir -p "$T/$(dirname "$p")"; cp -a "/$p" "$T/$(dirname "$p")/"
+  done
+  # SDDM theme/cursor, but no live autologin
+  mkdir -p "$T/etc/sddm.conf.d"
+  printf '[Theme]\nCurrent=breeze\nCursorTheme=breeze_cursors\nFont=Inter,10\n' > "$T/etc/sddm.conf.d/10-nebula.conf"
+  # give existing users the skel (dotfiles, konsole profile, prompt)
+  for h in "$T"/home/*; do
+    [[ -d $h ]] || continue; u=$(basename "$h")
+    cp -an "$T/etc/skel/." "$h/" && arch-chroot "$T" chown -R "$u:$u" "/home/$u" 2>/dev/null
+    arch-chroot "$T" chsh -s /usr/bin/zsh "$u" 2>/dev/null
+  done
+  c "Done. Reboot into your new Nebula system. ✦"
+fi
+read -rp "Press Enter to close…" _

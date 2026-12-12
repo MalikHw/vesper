@@ -1,0 +1,52 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+add_newline = true
+palette = 'nebula'
+format = """
+[╭─](fg:violet)$os$username$directory$git_branch$git_status$python$rust$nodejs$cmd_duration
+[╰─](fg:violet)$character"""
+
+[palettes.nebula]
+violet = '#9b7bff'
+cyan   = '#6edcf0'
+pink   = '#ff6eb4'
+gold   = '#ffc46e'
+dim    = '#8e88b8'
+red    = '#ff5f7e'
+green  = '#7ee8a8'
+
+[os]
+disabled = false
+style = 'bold violet'
+format = '[ ✦ ]($style)'
+[username]
+show_always = false
+style_user = 'cyan'
+style_root = 'bold red'
+format = '[$user]($style) '
+[directory]
+style = 'bold cyan'
+truncation_length = 3
+truncation_symbol = '…/'
+format = '[ $path ]($style)'
+[git_branch]
+symbol = ' '
+style = 'pink'
+format = '[$symbol$branch]($style) '
+[git_status]
+style = 'gold'
+format = '[($all_status$ahead_behind)]($style) '
+[cmd_duration]
+min_time = 2000
+style = 'dim'
+format = '[ took $duration]($style)'
+[character]
+success_symbol = '[❯](bold violet)[❯](bold cyan)[❯](bold pink)'
+error_symbol   = '[❯❯❯](bold red)'
+[python]
+symbol = ' '
+format = '[$symbol$version]($style) '
+style = 'gold'
+[rust]
+symbol = ' '
+[nodejs]
+symbol = ' '

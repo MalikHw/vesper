@@ -1,0 +1,17 @@
+root:x:0:root
+sys:x:3:nebula
+adm:x:4:nebula
+wheel:x:998:nebula
+log:x:19:nebula
+network:x:90:nebula
+floppy:x:94:nebula
+scanner:x:96:nebula
+power:x:98:nebula
+rfkill:x:850:nebula
+users:x:985:nebula
+video:x:12:nebula
+audio:x:81:nebula
+storage:x:975:nebula
+optical:x:990:nebula
+lp:x:7:nebula
+nebula:x:1000:

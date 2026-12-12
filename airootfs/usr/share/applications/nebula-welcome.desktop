@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Nebula Welcome
+Comment=Install Nebula, connect to Wi-Fi and get started
+Exec=nebula-welcome
+Icon=nebula-logo
+Categories=System;

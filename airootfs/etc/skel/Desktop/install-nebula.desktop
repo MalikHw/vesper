@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install Nebula
+Comment=Install Nebula Linux to this computer
+Exec=nebula-install
+Icon=nebula-logo
+Terminal=false
+Categories=System;

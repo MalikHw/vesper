@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+install -d -o nebula -g nebula -m 750 /home/nebula
+cp -aT /etc/skel /home/nebula
+chown -R nebula:nebula /home/nebula
+chmod +x /home/nebula/Desktop/*.desktop 2>/dev/null
+sudo -u nebula xdg-user-dirs-update 2>/dev/null || true

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Greeting shown in new terminals.
+h=$(date +%H); g="evening"; ((h<12)) && g="morning"; ((h>=12&&h<18)) && g="afternoon"
+printf '\e[38;2;155;123;255m  ✦ Good %s, %s.\e[0m\n' "$g" "${USER:-traveler}"
+command -v fastfetch >/dev/null && fastfetch
+if [[ -d /run/archiso ]]; then
+  printf '\n  \e[38;2;110;220;240mLive session.\e[0m Run \e[1mnebula-install\e[0m when you are ready to install.\n\n'
+fi

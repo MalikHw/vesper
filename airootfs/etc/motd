@@ -1,5 +1,9 @@
-[38;2;183;156;255m  Welcome to Vesper Linux[0m
 
-  Desktop starts automatically on tty1.  Super+I launches the installer.
-  Wi-Fi: nmtui   |   Terminal-only install: sudo vesper-installer
+   [38;2;110;220;240m✦[0m   [1;38;2;155;123;255mN E B U L A   L I N U X[0m
+  [38;2;155;123;255m ✦ ✦ ✦[0m  an Arch-based KDE Plasma distribution
+   [38;2;255;110;180m✦[0m
+
+  Install:     [1mnebula-install[0m
+  Wi-Fi:       [1mnmtui[0m   (or the tray icon on the desktop)
+  Docs:        https://wiki.archlinux.org
 

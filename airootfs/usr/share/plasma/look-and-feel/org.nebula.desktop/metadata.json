@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Nebula Linux" }],
+        "Description": "Deep-space dark desktop: floating dock, global menu, mac-style titlebars, blur and wobble.",
+        "Id": "org.nebula.desktop",
+        "License": "GPL-3.0+",
+        "Name": "Nebula",
+        "Version": "1.0",
+        "Website": "https://example.org/nebula"
+    }
+}

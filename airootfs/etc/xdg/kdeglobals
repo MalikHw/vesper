@@ -1,0 +1,13 @@
+[KDE]
+LookAndFeelPackage=org.nebula.desktop
+SingleClick=false
+ShowDeleteCommand=true
+
+[General]
+ColorScheme=NebulaDark
+AccentColor=155,123,255
+BrowserApplication=firefox.desktop
+TerminalApplication=konsole
+
+[Icons]
+Theme=Papirus-Dark

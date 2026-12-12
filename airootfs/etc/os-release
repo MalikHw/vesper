@@ -1,0 +1,14 @@
+NAME="Nebula Linux"
+PRETTY_NAME="Nebula Linux"
+ID=nebula
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;155;123;255"
+HOME_URL="https://example.org/nebula"
+DOCUMENTATION_URL="https://wiki.archlinux.org/"
+SUPPORT_URL="https://example.org/nebula/support"
+BUG_REPORT_URL="https://example.org/nebula/issues"
+LOGO=nebula-logo
+VARIANT="Plasma"
+VARIANT_ID=plasma
+IMAGE_ID=nebula

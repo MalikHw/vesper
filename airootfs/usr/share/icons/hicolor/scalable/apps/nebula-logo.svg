@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <polygon fill="#7b4dd6" points="256,28 290,222 484,256 290,290 256,484 222,290 28,256 222,222"/>
+  <polygon fill="#9b7bff" points="256,72 281,231 440,256 281,281 256,440 231,281 72,256 231,231"/>
+  <polygon fill="#6edcf0" points="256,122 273,239 390,256 273,273 256,390 239,273 122,256 239,239"/>
+  <polygon fill="#fff" points="256,194 264,248 318,256 264,264 256,318 248,264 194,256 248,248"/>
+  <ellipse cx="256" cy="256" rx="194" ry="102" fill="none" stroke="#ff6eb4" stroke-width="9"/>
+</svg>
