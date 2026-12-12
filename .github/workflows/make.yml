@@ -31,7 +31,10 @@ jobs:
           if [ -z "$ISO" ]; then echo "::error::No ISO in out/ - the build produced nothing"; exit 1; fi
           ls -lh "$ISO"
           pacman -Syu --noconfirm github-cli
-          gh release create "build-${{ github.run_number }}" "$ISO" \
+          mkdir -p chunks
+          split -b 1900M -d -a 3 "$ISO" "chunks/$(basename "$ISO").part-"
+          ls -lh chunks/
+          gh release create "build-${{ github.run_number }}" chunks/* \
             --repo "${{ github.repository }}" \
             --title "Vesper build ${{ github.run_number }}" \
             --notes "Automated build" --prerelease
